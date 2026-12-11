@@ -1,174 +1,174 @@
 ---
 name: add-icon-ds
-description: Add one or many icons to the Figma icon library from any input - a single frame, a section of raw drawings, or a link to another file. Runs a fixed pipeline - collect candidates, propose a plan table, convert in batch to 24x24 components with a black Union, file them into category and style, write keywords, register in the master set, flag cards red as unpublished. Use for "add icon", "new icons", "collect these icons into the pack".
+description: Добавляет одну или много иконок в библиотеку иконок в Figma из любого источника — одного фрейма, секции с сырыми отрисовками или ссылки на другой файл. Работает по фиксированному конвейеру — собрать кандидатов, показать таблицу-план, пакетно превратить в компоненты 24×24 с чёрным Union, разложить по категориям и стилям, прописать ключевые слова, зарегистрировать в мастер-сете, отметить карточки красным как неопубликованные. Use for «добавь иконку», «новые иконки», «собери эти иконки в пак», "add icon", "new icons".
 ---
 
-# Add icons to the design system
+# Добавление иконок в дизайн-систему
 
-Treat this as a function, not as a conversation. The same input must always produce the same output. The designer who triggers it may know nothing about how the library is built: they may send one frame, a section with twenty raw drawings, or a link to a different file and say "collect these into the pack". Every one of those goes through the identical pipeline below, in order, with no improvisation and no steps skipped because a case looks simple.
+Относись к этому как к функции, а не к разговору. Один и тот же вход всегда должен давать один и тот же результат. Дизайнер, который запускает скилл, может ничего не знать о том, как устроена библиотека: он может прислать один фрейм, секцию с двадцатью сырыми отрисовками или ссылку на другой файл и сказать «собери это в пак». Всё это проходит через один и тот же конвейер ниже, по порядку, без импровизации и без пропуска шагов из-за того, что случай кажется простым.
 
-Work through the Figma MCP plugin API (`mcp__Figma__use_figma`). Talk to the user in Russian. Never modify the source artwork. Delete every temporary node you create.
+Работай через plugin API Figma MCP (`mcp__Figma__use_figma`). Общайся с пользователем по-русски. Никогда не меняй исходную отрисовку. Удаляй каждый временный узел, который создаёшь.
 
-Pipeline: **A collect → B analyze → C plan and confirm → D convert → E file → F describe → G register → H mark → I verify and report.**
+Конвейер: **A сбор → B анализ → C план и подтверждение → D конвертация → E раскладка → F описание → G регистрация → H пометка → I проверка и отчёт.**
 
 ---
 
-## A. Collect the input
+## A. Сбор входных данных
 
-1. **Parse every link given.** A Figma URL carries `node-id=59-57`; convert to `59:57`. The file key is the segment after `/design/`. Links may point to a different file than the library — that is normal, handle it in D0.
-2. **Identify the library.** The library is the file and frame that already holds the icon catalog. If the user did not name it, and the link they sent is not inside a file containing a catalog, ask for the library link. Ask once, listing everything you need.
-3. **Enumerate candidates** from the source node with this fixed rule:
-   - If the source node contains child frames or groups that each hold their own artwork, every such child is **one candidate**. Do not descend further.
-   - If the source node contains only shapes (vectors, booleans, masks) and no such children, the source node itself is **one candidate**.
-   - Ignore children with no shapes at all (empty frames, standalone text labels, a background rectangle spanning the whole section).
-4. Report the count before doing anything else: how many candidates were found and where.
+1. **Разбери каждую ссылку.** В URL Figma есть `node-id=59-57`, преобразуй его в `59:57`. Ключ файла — сегмент после `/design/`. Ссылка может вести в другой файл, не в библиотеку, — это нормально, это обрабатывается в D0.
+2. **Определи библиотеку.** Библиотека — это файл и фрейм, где уже лежит каталог иконок. Если пользователь её не назвал, а присланная ссылка ведёт не в файл с каталогом, попроси ссылку на библиотеку. Спрашивай один раз, перечислив всё, что нужно.
+3. **Перечисли кандидатов** в исходном узле по фиксированному правилу:
+   - Если в исходном узле есть дочерние фреймы или группы, в каждом из которых своя отрисовка, то каждый такой дочерний элемент — **один кандидат**. Глубже не спускайся.
+   - Если в исходном узле только фигуры (векторы, булевы операции, маски) и нет таких дочерних элементов, то сам исходный узел — **один кандидат**.
+   - Игнорируй дочерние элементы без фигур (пустые фреймы, отдельные текстовые подписи, фоновый прямоугольник на всю секцию).
+4. Прежде чем что-то делать, сообщи, сколько кандидатов найдено и где.
 
-One candidate = one future component. Twenty candidates run through the same batch as one.
+Один кандидат — один будущий компонент. Двадцать кандидатов идут через тот же пакет, что и один.
 
-## B. Analyze every candidate
+## B. Анализ каждого кандидата
 
-For each candidate collect in a single pass: bounding box and frame size, node types, `isMask` flags, stroke weights, opacities, fill types, layer name, and whether a same-named sibling exists.
+По каждому кандидату за один проход собери: bounding box и размер фрейма, типы узлов, флаги `isMask`, толщины обводок, прозрачности, типы заливок, имя слоя и есть ли рядом элемент с таким же именем.
 
-Derive the three attributes with the rules below, in this order. Never guess silently — everything you derive goes into the plan table in C, where the user sees and corrects it.
+Выведи три атрибута по правилам ниже, в этом порядке. Никогда не угадывай молча: всё, что ты вывел, попадает в таблицу-план в шаге C, где пользователь это видит и поправляет.
 
-### Name
+### Имя
 
-Take the candidate's layer name. Lowercase, trim, replace spaces and hyphens with underscores, strip a trailing `copy`, `final`, `new`, `v2` or a bare number, transliterate non-English names to English.
+Возьми имя слоя кандидата. Переведи в нижний регистр, обрежь пробелы по краям, замени пробелы и дефисы на подчёркивания, убери хвост `copy`, `final`, `new`, `v2` или просто число, нелатинские имена транслитерируй на английский.
 
-A name is **unusable** if after this it is empty, or matches `frame_\d+`, `group_\d+`, `vector`, `component_\d+`, `icon`, `union`, `mask_group`, or is digits only.
+Имя **непригодно**, если после этого оно пустое, совпадает с `frame_\d+`, `group_\d+`, `vector`, `component_\d+`, `icon`, `union`, `mask_group` или состоит только из цифр.
 
-For an unusable name, **propose a name from the drawing itself**: recognize what is depicted and name it in English snake_case following the library's conventions (nouns, `_2` for variants of an existing name, direction as a suffix like `arrow_left`). Put the proposal in the table and mark the row so the user sees it was inferred, for example `bell (предложено)`. Never invent a name for a drawing you cannot recognize — mark it `?` instead and ask. Never fall back to `icon_1`, `new_icon` or the source layer name.
+Для непригодного имени **предложи имя по самой отрисовке**: распознай, что изображено, и назови это на английском в snake_case по соглашениям библиотеки (существительные, `_2` для вариантов уже существующего имени, направление суффиксом, как в `arrow_left`). Впиши предложение в таблицу и пометь строку, чтобы пользователь видел, что имя выведено, например `bell (предложено)`. Никогда не придумывай имя для отрисовки, которую не можешь распознать, — поставь `?` и спроси. Никогда не подставляй `icon_1`, `new_icon` или имя исходного слоя.
 
-### Style
+### Стиль
 
-Outline if the candidate contains any vector with a visible stroke, or if its ink coverage is low and line-like. Fill otherwise. If two candidates share a base name, the one with strokes is `_line` and the other is `_fill`.
+Outline, если в кандидате есть хотя бы один вектор с видимой обводкой или если заливки мало и она похожа на линии. Иначе — Fill. Если у двух кандидатов одинаковое базовое имя, тот, что с обводками, — `_line`, другой — `_fill`.
 
-### Category
+### Категория
 
-Match the meaning of the icon against the category names in the catalog and against the names of icons already inside them. If nothing matches confidently, mark `?` rather than dropping it into a catch-all.
+Сопоставь смысл иконки с названиями категорий в каталоге и с именами иконок, которые уже в них лежат. Если уверенного совпадения нет, поставь `?`, а не кидай иконку в категорию «разное».
 
-### Blockers and warnings
+### Блокеры и предупреждения
 
-| finding | how to handle |
+| что нашлось | что делать |
 |---|---|
-| raster (IMAGE) fill | **blocker** — cannot vectorize, exclude from the batch |
-| text layer | **blocker** unless the user allows `outlineText()`; ask once for the whole batch |
-| gradient or multiple colors | warning — collapses to solid black, detail lost |
-| shape with `opacity < 1` | warning — transparency is lost; default action is to drop that shape, confirm once for the batch |
-| name already used in the catalog | **blocker** — needs a new name or an explicit "replace" |
-| size not 24×24 | no action needed, D2 rescales |
-| masks, groups, strokes, colored fills | no action needed, D handles them |
+| растровая заливка (IMAGE) | **блокер** — векторизовать нельзя, исключить из пакета |
+| текстовый слой | **блокер**, если пользователь не разрешил `outlineText()`; спросить один раз на весь пакет |
+| градиент или несколько цветов | предупреждение — схлопнется в сплошной чёрный, детали потеряются |
+| фигура с `opacity < 1` | предупреждение — прозрачность теряется; по умолчанию такая фигура удаляется, подтвердить один раз на пакет |
+| имя уже есть в каталоге | **блокер** — нужно новое имя или явное «заменить» |
+| размер не 24×24 | ничего не делать, D2 отмасштабирует |
+| маски, группы, обводки, цветные заливки | ничего не делать, D с ними справится |
 
-## C. Plan table and single confirmation
+## C. Таблица-план и одно подтверждение
 
-Show **one** table for the whole batch and stop there:
+Покажи **одну** таблицу на весь пакет и остановись:
 
-| # | source layer | name | style | category | notes |
+| # | исходный слой | имя | стиль | категория | примечания |
 
-Fill every column with your derived values, marking inferred names. Rows with `?` or a blocker are what the user has to answer. Ask for everything missing in one message.
+Заполни все колонки выведенными значениями, пометь предложенные имена. Строки с `?` или блокером — это то, на что пользователь должен ответить. Спроси обо всём недостающем одним сообщением.
 
-Rules:
+Правила:
 
-- Never start converting before this table is confirmed, even for a single icon.
-- Never ask per icon. One table, one round of answers.
-- If the user replies with corrections only, apply them and proceed; re-show the whole table only if more than a third of the rows changed.
-- Blocked rows are excluded from the batch and listed as excluded in the final report. A blocker on one icon never stops the rest.
+- Никогда не начинай конвертацию до подтверждения таблицы, даже для одной иконки.
+- Никогда не спрашивай по каждой иконке отдельно. Одна таблица, один круг ответов.
+- Если пользователь ответил только правками, примени их и продолжай; показывай таблицу целиком заново, только если поменялось больше трети строк.
+- Заблокированные строки исключаются из пакета и в финальном отчёте указываются как исключённые. Блокер на одной иконке никогда не останавливает остальные.
 
-## D. Convert (batch)
+## D. Конвертация (пакетом)
 
-Run the conversion for all approved candidates, in name order, inside as few script calls as possible; chunk at ~200 candidates per call. Collect per-item errors instead of aborting: a failure on one candidate is recorded and the loop continues.
+Конвертируй все одобренные кандидаты по алфавиту имён, за как можно меньшее число вызовов скрипта; дели на части примерно по 200 кандидатов на вызов. Собирай ошибки по каждому элементу, а не прерывайся: сбой на одном кандидате записывается, и цикл идёт дальше.
 
-**D0. Cross-file transfer.** If the source is in another file: in the source file call `exportAsync({format: 'SVG'})` on each candidate, then in the library file rebuild it with `figma.createNodeFromSvg(svg)`. Plugin `clone()` does not cross files. Verify the rebuilt count matches the exported count.
+**D0. Перенос между файлами.** Если источник в другом файле: в исходном файле вызови `exportAsync({format: 'SVG'})` для каждого кандидата, затем в файле библиотеки пересобери его через `figma.createNodeFromSvg(svg)`. `clone()` в плагине между файлами не работает. Проверь, что число пересобранных совпадает с числом экспортированных.
 
-**D1. Copy.** Work on a clone parked far outside the catalog (for example `x = -6000`). Never touch the original.
+**D1. Копия.** Работай с клоном, отодвинутым далеко от каталога (например, `x = -6000`). Оригинал не трогай никогда.
 
-**D2. Scale.** If the candidate is not 24×24, `rescale(24 / side)` **before** outlining strokes, otherwise stroke weight will not match the library. Non-square: scale by the longer side, center later.
+**D2. Масштаб.** Если кандидат не 24×24, сделай `rescale(24 / side)` **до** перевода обводок в контуры, иначе толщина линий не совпадёт с библиотекой. Если он не квадратный, масштабируй по длинной стороне, центрируй позже.
 
-**D3. Masks.** If any node has `isMask`, run `figma.flatten([group])` on its group first — that bakes the mask into one vector. Never reproduce a mask with boolean operations.
+**D3. Маски.** Если у какого-то узла стоит `isMask`, сначала выполни `figma.flatten([group])` для его группы — это запечёт маску в один вектор. Никогда не воспроизводи маску булевыми операциями.
 
-> **`flatten` returns a vector with an empty `fills` array.** Track the nodes produced by flatten and give them the black fill; do not let the "drop shapes without fill" rule in D4 delete them. Skipping this silently drops every masked icon from the batch.
+> **`flatten` возвращает вектор с пустым массивом `fills`.** Запоминай узлы, полученные через flatten, и давай им чёрную заливку; не позволяй правилу «удалить фигуры без заливки» из D4 их удалить. Если пропустить это, все иконки с масками молча выпадут из пакета.
 
-**D4. Strokes to fills.** For every vector with `strokes.length > 0`, call `outlineStroke()`. **The returned node lands on the page, not in the original parent** — re-insert it with `insertChild` immediately, or it stays behind as garbage. Drop shapes left without fill (except flatten results, see D3). Drop shapes with `opacity < 1` if that was confirmed in C.
+**D4. Обводки в заливки.** Для каждого вектора с `strokes.length > 0` вызови `outlineStroke()`. **Полученный узел появляется на странице, а не в исходном родителе** — сразу верни его на место через `insertChild`, иначе он останется мусором. Удали фигуры, оставшиеся без заливки (кроме результатов flatten, см. D3). Удали фигуры с `opacity < 1`, если это подтвердили в C.
 
-**D5. Union.** `figma.union(shapes, frame)`, name `Union`, fill solid `#000000`. Do this even for a single shape — the structure must match every other icon. If `shapes` is empty, that candidate failed: record the error, skip it, continue the batch.
+**D5. Union.** `figma.union(shapes, frame)`, имя `Union`, заливка сплошная `#000000`. Делай это даже для одной фигуры — структура должна совпадать со всеми остальными иконками. Если `shapes` пустой, кандидат не получился: запиши ошибку, пропусти его, продолжай пакет.
 
-**D6. Inner vectors.** `fills = []`, `strokes = []`, constraints `SCALE/SCALE`, each named `Vector` (`outlineStroke()` produces `Vector (Stroke)` — rename).
+**D6. Вложенные векторы.** `fills = []`, `strokes = []`, constraints `SCALE/SCALE`, каждый называется `Vector` (`outlineStroke()` даёт имя `Vector (Stroke)` — переименуй).
 
-**D7. Frame.** `resize(24, 24)`, `fills = []`, `strokes = []`, `clipsContent = true`, `layoutMode = 'NONE'` (auto layout is off in this library), name `<name>_<style>`.
+**D7. Фрейм.** `resize(24, 24)`, `fills = []`, `strokes = []`, `clipsContent = true`, `layoutMode = 'NONE'` (Auto Layout в этой библиотеке выключен), имя `<имя>_<стиль>`.
 
-**D8. Center** the Union last: `x = (24 - union.width) / 2`, `y = (24 - union.height) / 2`.
+**D8. Центрирование** Union делается последним: `x = (24 - union.width) / 2`, `y = (24 - union.height) / 2`.
 
 **D9.** `figma.createComponentFromNode(frame)`.
 
-`BOOLEAN_OPERATION` has **no `constraints` property** in the plugin API — writing it throws. Scaling is carried by the inner vectors; state this in the report rather than working around it.
+У `BOOLEAN_OPERATION` в plugin API **нет свойства `constraints`** — запись в него падает с ошибкой. Масштабирование обеспечивают вложенные векторы; скажи об этом в отчёте, а не пытайся обойти.
 
-## E. File into the catalog
+## E. Раскладка в каталог
 
-Resolve the structure by names and shapes, never by remembered IDs: category blocks are frames named after the category; inside each are two blocks whose names mark the style; inside each block is the frame holding cards; a card is a frame with one `COMPONENT` and one `TEXT`.
+Находи структуру по именам и форме, никогда по запомненным ID: блоки категорий — это фреймы, названные по категории; внутри каждого два блока, имена которых обозначают стиль; внутри каждого блока — фрейм с карточками; карточка — фрейм с одним `COMPONENT` и одним `TEXT`.
 
-Before inserting, read one existing component of the target style as the reference. If the live library disagrees with the spec in D, follow the library and report the difference.
+Перед вставкой прочитай один существующий компонент нужного стиля как эталон. Если живая библиотека расходится со спецификацией в D, следуй библиотеке и сообщи о расхождении.
 
-For each new icon:
+Для каждой новой иконки:
 
-1. Clone a neighboring card in the target grid as the template — it carries the right size and the design-system spacing variables. Never build a card from scratch, never type spacing numbers.
-2. Remove the template's component, insert the new one as the first child.
-3. Set the text `characters` to the component name; keep the text layer's name as the library uses it (currently `Name`). Call `figma.loadFontAsync` with that layer's own `fontName` first.
-4. Insert the card at its alphabetical position by component name.
+1. Склонируй соседнюю карточку в нужной сетке как шаблон — в ней правильный размер и переменные отступов дизайн-системы. Никогда не собирай карточку с нуля и не вбивай отступы числами.
+2. Удали компонент из шаблона, вставь новый первым дочерним элементом.
+3. Задай тексту `characters`, равное имени компонента; имя текстового слоя оставь таким, как в библиотеке (сейчас `Name`). Перед этим вызови `figma.loadFontAsync` с собственным `fontName` этого слоя.
+4. Вставь карточку на её место по алфавиту имени компонента.
 
-If any new label is wider than the current card width, do not stretch single cards. Report it and offer one recomputation for all cards and grids (grid width = `cards * cardWidth + (cards - 1) * gap`).
+Если какая-то новая подпись шире текущей ширины карточки, не растягивай отдельные карточки. Сообщи об этом и предложи один пересчёт для всех карточек и сеток (ширина сетки = `карточек * ширинаКарточки + (карточек - 1) * отступ`).
 
-## F. Keywords
+## F. Ключевые слова
 
-Write `description` for every new component in the same batch:
+В том же пакете заполни `description` у каждого нового компонента:
 
-- English only, comma-separated words and short phrases, no sentences, no trailing period;
-- 6–8 entries, minimum 4;
-- what is depicted first (object, shape, direction), then the UI use cases it will be searched for;
-- identical for the `_line` and `_fill` versions of one icon;
-- include words people actually type even when unrelated to the name.
+- только на английском, слова и короткие фразы через запятую, без предложений, без точки в конце;
+- 6–8 штук, минимум 4;
+- сначала что изображено (предмет, форма, направление), потом сценарии в интерфейсе, по которым её будут искать;
+- одинаковые для версий `_line` и `_fill` одной иконки;
+- добавляй слова, которые люди реально вводят в поиск, даже если они не связаны с именем.
 
-Reference: `headset, support, call center, customer service, help desk, agent`; `hourglass, sandglass, timer, waiting, loading, time, patience`; `empty box, no data, empty state, nothing found, placeholder`.
+Образцы: `headset, support, call center, customer service, help desk, agent`; `hourglass, sandglass, timer, waiting, loading, time, patience`; `empty box, no data, empty state, nothing found, placeholder`.
 
-Figma searches descriptions in the Assets panel — this is what makes an icon findable.
+Figma ищет по описаниям в панели Assets — именно это делает иконку находимой.
 
-## G. Register in the master component
+## G. Регистрация в мастер-компоненте
 
-The master is the `COMPONENT_SET` whose `componentPropertyDefinitions` hold instance-swap properties for both styles (names like `outlineIcon#…`, `fillIcon#…`). Find it by scanning; if there is none or several, ask.
+Мастер — это `COMPONENT_SET`, у которого в `componentPropertyDefinitions` есть instance-swap свойства для обоих стилей (с именами вроде `outlineIcon#…`, `fillIcon#…`). Найди его перебором; если такого нет или их несколько, спроси.
 
-Read the current `preferredValues`, append the new components' `key` values, write each list back once with `editComponentProperty`. Match properties by name prefix; never hardcode the id suffix.
+Прочитай текущие `preferredValues`, добавь `key` новых компонентов и запиши каждый список обратно один раз через `editComponentProperty`. Сопоставляй свойства по префиксу имени; никогда не зашивай суффикс id.
 
-## H. Mark the new icons
+## H. Пометка новых иконок
 
-Set the card frame's border to solid **`#E32E20`** at full opacity, keeping the existing weight and alignment (the library default is 1px black at 12%). Red means: not published yet, development still has to pick it up. Apply to every card added in this run and to no other card.
+Поставь рамке карточки обводку сплошным **`#E32E20`** с полной непрозрачностью, сохранив текущую толщину и выравнивание (по умолчанию в библиотеке 1px чёрный на 12%). Красный означает: ещё не опубликовано, разработка ещё должна это забрать. Применяй ко всем карточкам, добавленным в этом запуске, и ни к каким другим.
 
-The marker is removed later, only when the user says the icon has shipped: copy the stroke back from a neighboring card.
+Пометку снимают позже, только когда пользователь скажет, что иконка вышла в продукт: скопируй обводку обратно с соседней карточки.
 
-## I. Verify and report
+## I. Проверка и отчёт
 
-Screenshot the affected grids so the new icons can be compared with their neighbors for weight and size.
+Сделай скриншоты затронутых сеток, чтобы новые иконки можно было сравнить с соседями по толщине и размеру.
 
-Verify programmatically across every icon added in this run:
+Программно проверь все иконки, добавленные в этом запуске:
 
-- 24×24, auto layout off, no frame fill, clipping on;
-- exactly one `Union`, black fill; inner vectors named `Vector`, no fills, no strokes, constraints Scale/Scale;
-- Union centered within 0.01;
-- label equals the component name, one line;
-- `description` filled;
-- present in the master set's preferred values;
-- card border `#E32E20`;
-- no temporary frames and no stray vectors from `outlineStroke()` left on any page.
+- 24×24, Auto Layout выключен, у фрейма нет заливки, обрезка включена;
+- ровно один `Union` с чёрной заливкой; вложенные векторы называются `Vector`, без заливок, без обводок, constraints Scale/Scale;
+- Union отцентрирован с точностью 0,01;
+- подпись равна имени компонента и в одну строку;
+- `description` заполнен;
+- компонент есть в preferred values мастер-сета;
+- обводка карточки `#E32E20`;
+- ни на одной странице не осталось временных фреймов и лишних векторов от `outlineStroke()`.
 
-Final report, in this order: added (count and names), excluded with reasons, warnings applied (dropped transparency, flattened gradients), and the two manual steps:
+Финальный отчёт, в таком порядке: добавлено (количество и имена), исключено с причинами, применённые предупреждения (удалённая прозрачность, схлопнутые градиенты) и два ручных шага:
 
-1. **Publish the library** (Assets → Publish) — until then preferred values and keyword search do not work in other files.
-2. **Tell the developer** to add the icons to the icon font and swap them in the product. The red borders stay until that is done.
+1. **Опубликовать библиотеку** (Assets → Publish) — до этого preferred values и поиск по ключевым словам не работают в других файлах.
+2. **Сказать разработчику**, чтобы он добавил иконки в иконочный шрифт и заменил их в продукте. Красные рамки остаются, пока это не сделано.
 
-If an icon was added in one style only, say so and ask about the other.
+Если иконка добавлена только в одном стиле, скажи об этом и спроси про второй.
 
-## Idempotency and safety
+## Повторный запуск и безопасность
 
-- Re-running on the same source must not create duplicates: names already present in the catalog are blockers in B, so a second run reports "already added" instead of adding again.
-- Do not edit or move section and category titles: they may use a font unavailable in this environment, and any edit fails on font loading. Reorder blocks instead of moving titles.
-- Do not resize one card or grid without recomputing the others — columns drift out of alignment with their headings.
-- Do not leave an icon in one style silently.
-- Do not proceed past C without confirmation, and do not abandon a batch because one candidate failed.
+- Повторный запуск на том же источнике не должен создавать дубликаты: имена, которые уже есть в каталоге, — блокеры в B, поэтому второй запуск сообщает «уже добавлено», а не добавляет снова.
+- Не редактируй и не двигай заголовки секций и категорий: в них может быть шрифт, недоступный в этой среде, и любая правка упадёт на загрузке шрифта. Переставляй блоки, а не заголовки.
+- Не меняй размер одной карточки или сетки без пересчёта остальных — колонки разъедутся со своими заголовками.
+- Не оставляй иконку молча только в одном стиле.
+- Не иди дальше шага C без подтверждения и не бросай пакет из-за сбоя на одном кандидате.
