@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Выравнивание лайма</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: two drop zones on top, then a grid of before/after cards */
+  --bg:#f3f4f1; --surface:#ffffff; --ink:#1d1f1a; --muted:#6b6f64; --line:#dfe1da; --accent:#c9e70e; --accent-ink:#1d1f1a;
+  --font-display:"Manrope",system-ui,sans-serif; --font-body:"Manrope",system-ui,sans-serif; --font-mono:"IBM Plex Mono",ui-monospace,monospace;
+  --checker-a:#ecedea; --checker-b:#f8f8f6;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){--bg:#151613;--surface:#1e201b;--ink:#eceee6;--muted:#9a9e92;--line:#30332b;--accent-ink:#151613;--checker-a:#262822;--checker-b:#2e3029;color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#151613;--surface:#1e201b;--ink:#eceee6;--muted:#9a9e92;--line:#30332b;--accent-ink:#151613;--checker-a:#262822;--checker-b:#2e3029;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5;padding:28px max(16px,4vw) 60px}
+h1{font-family:var(--font-display);font-weight:700;font-size:24px;margin:0 0 4px;text-wrap:balance}
+.lead{color:var(--muted);margin:0 0 22px;max-width:65ch}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:720px){.top{grid-template-columns:1fr}}
+.zone{background:var(--surface);border:1.5px dashed var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px;min-height:150px;cursor:pointer;transition:border-color .15s}
+.zone:hover,.zone.over,.zone:focus-within{border-color:var(--ink)}
+.zone h2{font-size:15px;font-weight:700;margin:0}
+.zone p{margin:0;color:var(--muted);font-size:13.5px}
+.zone input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.refinfo{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.zone.ref{cursor:default}
+.hexrow{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.hexrow input{width:92px;padding:7px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.sliders{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;font-size:13px}
+.sliders label{color:var(--muted)}
+.sliders input{grid-column:1/-1;width:100%;height:28px;margin:0 0 8px;accent-color:var(--ink);cursor:pointer}
+.sliders span{text-align:right}
+.sw{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);flex:none}
+.mono{font-family:var(--font-mono);font-size:12.5px;font-variant-numeric:tabular-nums}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.thumbs img{width:44px;height:44px;object-fit:contain;border-radius:8px;background:var(--checker-b);border:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:22px 0 14px}
+label.chk{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+button{font:inherit;font-weight:600;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:9px 16px;cursor:pointer}
+.btn{font-weight:600;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:9px 16px;cursor:pointer;font-size:14px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,.zone:focus-within{outline:2px solid var(--ink);outline-offset:2px}
+.status{color:var(--muted);font-size:13.5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pair figure{margin:0;display:flex;flex-direction:column;gap:4px}
+.pair figcaption{font-size:12px;color:var(--muted)}
+.pair canvas{width:100%;aspect-ratio:1;object-fit:contain;border-radius:10px;background:conic-gradient(var(--checker-a) 25%,var(--checker-b) 0 50%,var(--checker-a) 0 75%,var(--checker-b) 0) 0 0/16px 16px}
+.name{font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
+.nums{display:grid;grid-template-columns:auto 1fr 1fr;gap:2px 10px;align-items:center}
+.nums span:nth-child(3n+1){color:var(--muted);font-family:var(--font-body);font-size:12px}
+.chip{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;background:#fde8e4;color:#9b2c1c}
+.chip.ok{background:#e9f4d0;color:#3d5a06}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.row .name{flex:1 1 100%}
+.row .chip{margin-right:auto}
+button.del{padding:3px 10px;font-size:12px;border-radius:8px}
+.empty{color:var(--muted);border:1px solid var(--line);border-radius:14px;padding:28px;text-align:center;background:var(--surface)}
+</style>
+</head>
+<body>
+<h1>Выравнивание лайма</h1>
+<p class="lead">Загрузи эталонные иллюстрации и пачку новых. Лайм на новых приводится к лайму эталона: тон, насыщенность и яркость. Свет и тень сохраняются, белый, чёрный и металл не трогаются, прозрачность остаётся.</p>
+
+<div class="top">
+  <div class="zone ref" id="refZone">
+    <h2>1. Эталон</h2>
+    <p>Перетащи сюда свои готовые иллюстрации, чтобы взять цвет с них, или задай цвет вручную.</p>
+    <input type="file" id="refInput" accept="image/*" multiple>
+    <div class="refinfo"><div class="sw" id="refSw"></div>
+      <div class="hexrow"><label for="refHex">HEX</label><input class="mono" id="refHex" value="#C6E322" maxlength="7" spellcheck="false"></div>
+      <label for="refInput" class="btn" id="refLoad" tabindex="0">Взять с картинок</label></div>
+    <div class="sliders">
+      <label for="refH">Тон</label><span class="mono" id="refHv"></span><input type="range" id="refH" min="40" max="100" step="0.1">
+      <label for="refS">Насыщенность</label><span class="mono" id="refSv"></span><input type="range" id="refS" min="0" max="100" step="1">
+      <label for="refV">Яркость</label><span class="mono" id="refVv"></span><input type="range" id="refV" min="0" max="100" step="1">
+    </div>
+    <div class="mono status" id="refText">Задан вручную</div>
+  </div>
+  <label class="zone" id="batchZone">
+    <h2>2. Картинки для выравнивания</h2>
+    <p>Перетащи сюда пачку PNG или нажми, чтобы выбрать.</p>
+    <input type="file" id="batchInput" accept="image/*" multiple>
+    <div class="thumbs" id="batchThumbs"></div>
+  </label>
+</div>
+
+<div class="bar">
+  <label class="chk"><input type="checkbox" id="optV" checked> Выравнивать яркость лайма</label>
+  <button class="primary" id="zipBtn" disabled>Скачать все (ZIP)</button>
+  <button id="clearBtn" disabled>Удалить все картинки</button>
+  <span class="status" id="status"></span>
+</div>
+
+<div class="grid" id="grid"><div class="empty">Здесь появятся картинки до и после.</div></div>
+
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+let REF=null;
+let items=[]; // {name, img, outBlob}
+let downloads=null;
+if(window.claude&&claude.use){claude.use("downloads").then(d=>{downloads=d;refreshBtn()}).catch(()=>{});}
+
+// ---- color helpers ----
+function rgb2hsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
+  if(d){if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360}
+  return [h,mx?d/mx:0,mx];}
+function hsv2rgb(h,s,v){h=((h%360)+360)%360;const c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c;let r,g,b;
+  if(h<60)[r,g,b]=[c,x,0];else if(h<120)[r,g,b]=[x,c,0];else if(h<180)[r,g,b]=[0,c,x];else if(h<240)[r,g,b]=[0,x,c];else if(h<300)[r,g,b]=[x,0,c];else[r,g,b]=[c,0,x];
+  return [(r+m)*255,(g+m)*255,(b+m)*255];}
+const isLime=(h,s,v)=>h>50&&h<95&&s>0.4&&v>0.35;
+function median(a){if(!a.length)return NaN;const b=Float32Array.from(a).sort();return b[b.length>>1];}
+function limeStats(data){const H=[],S=[],V=[];
+  for(let i=0;i<data.length;i+=4){if(data[i+3]<200)continue;const [h,s,v]=rgb2hsv(data[i],data[i+1],data[i+2]);if(isLime(h,s,v)){H.push(h);S.push(s);V.push(v)}}
+  return {h:median(H),s:median(S),v:median(V),n:H.length};}
+function fmt(st){return isNaN(st.h)?"лайм не найден":`тон ${st.h.toFixed(1)}° · нас ${Math.round(st.s*100)}% · ярк ${Math.round(st.v*100)}%`;}
+function hex(h,s,v){return "#"+hsv2rgb(h,s,v).map(x=>Math.round(x).toString(16).padStart(2,"0")).join("").toUpperCase();}
+
+function loadImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error("не удалось открыть "+file.name));im.src=u;});}
+function pixels(img){const c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(img,0,0);return {c,x,d:x.getImageData(0,0,c.width,c.height)};}
+
+function correct(imgData,T,R,useV){
+  const d=imgData.data,dh=R.h-T.h,ks=R.s/T.s,kv=useV?R.v/T.v:1;
+  for(let i=0;i<d.length;i+=4){if(d[i+3]===0)continue;
+    const [h,s,v]=rgb2hsv(d[i],d[i+1],d[i+2]);
+    let dist=Math.abs(h-T.h);if(dist>180)dist=360-dist;
+    const wh=Math.min(1,Math.max(0,(22-dist)/10)),ws=Math.min(1,Math.max(0,(s-0.2)/0.2)),w=wh*ws;
+    if(w<=0)continue;
+    const [r,g,b]=hsv2rgb(h+dh,Math.min(1,s*ks),Math.min(1,v*kv));
+    d[i]=d[i]*(1-w)+r*w;d[i+1]=d[i+1]*(1-w)+g*w;d[i+2]=d[i+2]*(1-w)+b*w;}
+  return imgData;}
+
+// ---- reference (editable) ----
+let refTimer=null;
+function showRef(skipHex){
+  $("refSw").style.background=hex(REF.h,REF.s,REF.v);
+  if(!skipHex)$("refHex").value=hex(REF.h,REF.s,REF.v);
+  $("refH").value=REF.h.toFixed(1);$("refS").value=Math.round(REF.s*100);$("refV").value=Math.round(REF.v*100);
+  $("refHv").textContent=REF.h.toFixed(1)+"°";$("refSv").textContent=Math.round(REF.s*100)+"%";$("refVv").textContent=Math.round(REF.v*100)+"%";}
+function refChanged(note,skipHex){showRef(skipHex);$("refText").textContent=note;clearTimeout(refTimer);refTimer=setTimeout(processAll,250);}
+["refH","refS","refV"].forEach(id=>$(id).addEventListener("input",()=>{
+  REF={h:+$("refH").value,s:$("refS").value/100,v:$("refV").value/100};refChanged("Задан вручную");}));
+$("refHex").addEventListener("input",()=>{const m=$("refHex").value.trim().match(/^#?([0-9a-f]{6})$/i);if(!m)return;
+  const n=parseInt(m[1],16),[h,s,v]=rgb2hsv(n>>16,(n>>8)&255,n&255);REF={h,s,v};refChanged("Задан вручную",true);});
+$("refHex").addEventListener("blur",()=>showRef());
+
+async function setRefs(files){
+  const H=[],S=[],V=[];
+  for(const f of files){try{const im=await loadImg(f);const {d}=pixels(im);const st=limeStats(d.data);if(st.n){H.push(st.h);S.push(st.s);V.push(st.v)}}catch(e){}}
+  if(!H.length){$("refText").textContent="На этих картинках лайм не найден, эталон не изменился.";return;}
+  REF={h:median(H),s:median(S),v:median(V)};
+  refChanged(`Взят с картинок (${files.length} шт.), можно подправить ползунками`);}
+REF={h:68.9,s:0.85,v:0.89};showRef();
+
+// ---- batch ----
+async function addBatch(files){
+  for(const f of files){try{items.push({name:f.name,img:await loadImg(f)})}catch(e){}}
+  renderThumbs();processAll();}
+function renderThumbs(){$("batchThumbs").innerHTML="";items.forEach(it=>{const t=document.createElement("img");t.src=it.img.src;t.alt=it.name;$("batchThumbs").appendChild(t)});}
+function removeItem(it){const i=items.indexOf(it);if(i<0)return;items.splice(i,1);renderThumbs();
+  if(it.card)it.card.remove();if(!items.length)$("grid").innerHTML='<div class="empty">Здесь появятся картинки до и после.</div>';
+  $("status").textContent=items.length?`Картинок: ${items.length}`:"";refreshBtn();}
+
+let running=false,again=false;
+async function processAll(){
+  if(running){again=true;return}running=true;
+  const grid=$("grid");grid.innerHTML="";
+  if(!items.length){grid.innerHTML='<div class="empty">Здесь появятся картинки до и после.</div>';running=false;refreshBtn();return;}
+  const useV=$("optV").checked;
+  for(let k=0;k<items.length;k++){
+    $("status").textContent=`Обработка ${k+1} из ${items.length}…`;
+    await new Promise(r=>setTimeout(r,0));
+    const it=items[k],{c,x,d}=pixels(it.img),T=limeStats(d.data);
+    const card=document.createElement("div");card.className="card";
+    const before=document.createElement("canvas");before.width=c.width;before.height=c.height;before.getContext("2d").drawImage(it.img,0,0);
+    let after=before,A=T;
+    if(T.n){const out=correct(d,T,REF,useV);x.putImageData(out,0,0);after=c;A=limeStats(out.data);
+      it.outBlob=await new Promise(r=>c.toBlob(r,"image/png"));}else{it.outBlob=null;}
+    const dh=isNaN(T.h)?0:Math.abs(T.h-REF.h),ok=dh<1&&Math.abs(T.s-REF.s)<0.03&&(!useV||Math.abs(T.v-REF.v)<0.03);
+    card.innerHTML=`<div class="row"><div class="name">${it.name.replace(/[<&]/g,"")}</div>${!T.n?'<span class="chip">лайм не найден</span>':ok?'<span class="chip ok">уже в эталоне</span>':'<span class="chip">исправлено</span>'}${it.outBlob?'<button class="del dl" type="button">Скачать</button>':""}<button class="del" type="button" aria-label="Удалить картинку">Удалить</button></div>
+      <div class="pair"><figure><div data-b></div><figcaption>До</figcaption></figure><figure><div data-a></div><figcaption>После</figcaption></figure></div>
+      <div class="nums mono"><span></span><span>до</span><span>после</span>
+        <span>Тон</span><span>${isNaN(T.h)?"—":T.h.toFixed(1)+"°"}</span><span>${isNaN(A.h)?"—":A.h.toFixed(1)+"°"}</span>
+        <span>Насыщ.</span><span>${isNaN(T.s)?"—":Math.round(T.s*100)+"%"}</span><span>${isNaN(A.s)?"—":Math.round(A.s*100)+"%"}</span>
+        <span>Яркость</span><span>${isNaN(T.v)?"—":Math.round(T.v*100)+"%"}</span><span>${isNaN(A.v)?"—":Math.round(A.v*100)+"%"}</span></div>`;
+    it.card=card;card.querySelector(".del:not(.dl)").addEventListener("click",()=>removeItem(it));const dl=card.querySelector(".dl");if(dl)dl.addEventListener("click",async()=>{try{await saveFile(it.name.replace(/\.[^.]+$/,"")+"_lime.png",it.outBlob);}catch(e){$("status").textContent=e&&e.code==="declined"?"Сохранение отменено.":"Не удалось сохранить картинку.";}});card.querySelector("[data-b]").replaceWith(before);card.querySelector("[data-a]").replaceWith(after);
+    grid.appendChild(card);}
+  $("status").textContent=`Готово: ${items.length} шт. Эталон: ${fmt(REF)}`;
+  running=false;refreshBtn();if(again){again=false;processAll();}}
+
+function refreshBtn(){const n=items.filter(i=>i.outBlob).length;$("zipBtn").disabled=!(n&&!running);$("clearBtn").disabled=!items.length||running;}
+$("clearBtn").addEventListener("click",()=>{items=[];renderThumbs();$("status").textContent="";processAll();});
+
+// ---- zip (store) ----
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+async function makeZip(files){const enc=new TextEncoder(),parts=[],central=[];let off=0;
+  for(const f of files){const data=new Uint8Array(await f.blob.arrayBuffer()),name=enc.encode(f.name),crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);
+    h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,name.length,true);
+    parts.push(h.buffer,name,data);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);
+    c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,name.length,true);c.setUint32(42,off,true);
+    central.push(c.buffer,name);off+=30+name.length+data.length;}
+  const csize=central.reduce((a,b)=>a+(b.byteLength||b.length),0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,csize,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...central,e.buffer],{type:"application/zip"});}
+
+function saveFile(name,blob){
+  if(downloads)return downloads.save({filename:name,data:blob});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);return Promise.resolve();}
+$("zipBtn").addEventListener("click",async()=>{const used=new Set();
+  const files=items.filter(i=>i.outBlob).map(i=>{let n=i.name.replace(/\.[^.]+$/,"")+"_lime.png";while(used.has(n))n=n.replace(/\.png$/,"_1.png");used.add(n);return {name:n,blob:i.outBlob}});
+  $("status").textContent="Собираю архив…";
+  try{const z=await makeZip(files);await saveFile("lime_aligned.zip",z);$("status").textContent="Архив сохранён.";}
+  catch(e){$("status").textContent=e&&e.code==="declined"?"Сохранение отменено.":"Не удалось сохранить архив"+(e&&e.message?": "+e.message:".");}
+});
+
+// ---- inputs ----
+function wire(zone,input,fn){
+  input.addEventListener("change",()=>{if(input.files.length)fn([...input.files]);input.value=""});
+  zone.addEventListener("dragover",e=>{e.preventDefault();zone.classList.add("over")});
+  zone.addEventListener("dragleave",()=>zone.classList.remove("over"));
+  zone.addEventListener("drop",e=>{e.preventDefault();zone.classList.remove("over");const f=[...e.dataTransfer.files].filter(f=>f.type.startsWith("image/"));if(f.length)fn(f)});}
+wire($("refZone"),$("refInput"),setRefs);
+wire($("batchZone"),$("batchInput"),addBatch);
+$("optV").addEventListener("change",processAll);
+})();
+</script>
+</body>
+</html>
