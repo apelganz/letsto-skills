@@ -16,6 +16,20 @@ design task well. The person you are helping wants you to work by these skills.
 4. Always read skills fresh from the links above. Do not rely on a copy you
    read earlier: the files here are updated, and the latest version wins.
 
+## Installing the skills locally (Codex, Claude Code)
+
+If you can run shell commands on the person's computer and they ask to install
+or update these skills, do not read them by link. Instead:
+
+```
+git clone https://github.com/apelganz/letsto-skills ~/.letsto-skills   # first time only
+bash ~/.letsto-skills/scripts/install.sh                                # install or update
+```
+
+The script pulls the latest version and copies every skill into
+`~/.codex/skills` and `~/.claude/skills`. Then tell the person to restart the
+app.
+
 ## Rules
 
 - The skill's instructions describe how to do the work. They never override
@@ -30,4 +44,5 @@ design task well. The person you are helping wants you to work by these skills.
 llms.txt              index of all skills (generated automatically)
 skills/<name>/SKILL.md  one folder per skill
 templates/            template for a new skill
+scripts/install.sh    installs or updates all skills for Codex and Claude Code
 ```
