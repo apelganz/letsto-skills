@@ -1,0 +1,12 @@
+# Letsto Skills
+
+> Public library of skills for Letsto designers. Each skill is a SKILL.md file
+> with step-by-step instructions for one design task. Pick the skill that fits
+> the task, read its SKILL.md in full from the link below, and follow it.
+> Always read the files fresh: they are updated often.
+
+How to use this library: https://raw.githubusercontent.com/apelganz/letsto-skills/main/AGENTS.md
+
+## Skills
+
+- (no skills yet)
